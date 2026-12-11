@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; font-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="malik7mb7">
+<meta name="description" content="An encrypted vault for family documents that shows what expires soon. Everything stays on this device.">
+<title>Family documents vault</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/styles.css">
+<script type="module" src="app/main.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <h1 data-i18n="title">Family documents vault</h1>
+    <div class="actions">
+      <button type="button" id="lock" hidden data-i18n="lock">Lock</button>
+      <button type="button" id="lang" class="ghost">العربية</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <p class="privacy" data-i18n="privacy">Everything stays on this device, encrypted with your passphrase.</p>
+  <div id="boot" class="notice error">
+    <p>The page has not started. Open it through the local server (npm start), not as a file, and use a current browser.</p>
+    <p lang="ar" dir="rtl">لم تبدأ الصفحة. افتحها عبر الخادم المحلي (npm start) وليس كملف، واستخدم متصفحاً حديثاً.</p>
+  </div>
+  <div id="message" role="status" aria-live="polite"></div>
+
+  <!-- No vault on this device yet -->
+  <section id="start" class="card" hidden>
+    <h2 data-i18n="createTitle"></h2>
+    <form id="create-form">
+      <p data-i18n="createHelp"></p>
+      <label class="field"><span data-i18n="passphrase"></span>
+        <input type="password" id="create-pass" class="secret" autocomplete="new-password" required></label>
+      <label class="field"><span data-i18n="passphraseAgain"></span>
+        <input type="password" id="create-pass2" class="secret" autocomplete="new-password" required></label>
+      <label class="check"><input type="checkbox" class="reveal" data-for="create-pass create-pass2"> <span data-i18n="show"></span></label>
+      <p class="hint" data-i18n="keyboardNote"></p>
+      <p class="notice" data-i18n="noRecovery"></p>
+      <label class="check"><input type="checkbox" id="create-agree"> <span data-i18n="noRecoveryAgree"></span></label>
+      <button type="submit" class="primary" data-i18n="createRun"></button>
+    </form>
+  </section>
+
+  <!-- A vault exists and is locked -->
+  <section id="unlock" class="card" hidden>
+    <h2 data-i18n="unlockTitle"></h2>
+    <form id="unlock-form">
+      <label class="field"><span data-i18n="passphrase"></span>
+        <input type="password" id="unlock-pass" class="secret" autocomplete="current-password" required></label>
+      <label class="check"><input type="checkbox" class="reveal" data-for="unlock-pass"> <span data-i18n="show"></span></label>
+      <button type="submit" class="primary" data-i18n="unlockRun"></button>
+    </form>
+  </section>
+
+  <!-- Shown with both of the above -->
+  <section id="restore" class="card" hidden>
+    <h2 data-i18n="restoreTitle"></h2>
+    <form id="restore-form">
+      <p data-i18n="restoreHelp"></p>
+      <label class="field"><span data-i18n="backupFile"></span>
+        <input type="file" id="restore-file" accept=".fdvault,application/json" required></label>
+      <label class="field"><span data-i18n="passphrase"></span>
+        <input type="password" id="restore-pass" class="secret" autocomplete="current-password" required></label>
+      <button type="submit" data-i18n="restoreRun"></button>
+    </form>
+  </section>
+
+  <section id="delete" class="card danger" hidden>
+    <h2 data-i18n="deleteTitle"></h2>
+    <form id="delete-form" autocomplete="off">
+      <p data-i18n="deleteHelp"></p>
+      <label class="field"><input type="text" id="delete-word" dir="ltr" autocomplete="off" aria-label="DELETE"></label>
+      <button type="submit" class="danger" data-i18n="deleteRun"></button>
+    </form>
+  </section>
+
+  <!-- The open vault -->
+  <div id="vault" hidden>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-upcoming" aria-controls="panel-upcoming" aria-selected="true" data-i18n="tabUpcoming"></button>
+      <button type="button" role="tab" id="tab-documents" aria-controls="panel-documents" aria-selected="false" tabindex="-1" data-i18n="tabDocuments"></button>
+      <button type="button" role="tab" id="tab-family" aria-controls="panel-family" aria-selected="false" tabindex="-1" data-i18n="tabFamily"></button>
+      <button type="button" role="tab" id="tab-backup" aria-controls="panel-backup" aria-selected="false" tabindex="-1" data-i18n="tabBackup"></button>
+    </div>
+
+    <section role="tabpanel" id="panel-upcoming" aria-labelledby="tab-upcoming">
+      <p data-i18n="upcomingHelp"></p>
+      <p id="summary" class="info"></p>
+      <ol id="upcoming-list" class="items"></ol>
+      <h2 data-i18n="calendarTitle"></h2>
+      <p data-i18n="calendarHelp"></p>
+      <p class="notice" data-i18n="calendarWarn"></p>
+      <button type="button" id="calendar-run" data-i18n="calendarRun"></button>
+    </section>
+
+    <section role="tabpanel" id="panel-documents" aria-labelledby="tab-documents" hidden>
+      <div class="row">
+        <label class="field"><span data-i18n="filterPerson"></span><select id="filter"></select></label>
+        <button type="button" id="doc-new" class="primary" data-i18n="addDocument"></button>
+      </div>
+      <p id="need-person" class="notice" data-i18n="needPerson" hidden></p>
+      <form id="doc-form" class="card inner" autocomplete="off" hidden>
+        <h2 id="doc-form-title"></h2>
+        <div class="grid">
+          <label class="field"><span data-i18n="person"></span><select id="doc-member" required></select></label>
+          <label class="field"><span data-i18n="type"></span><select id="doc-type" required></select></label>
+          <label class="field"><span data-i18n="docTitle"></span><input type="text" id="doc-title" maxlength="120"></label>
+          <label class="field"><span data-i18n="number"></span><input type="text" id="doc-number" maxlength="60" dir="auto"></label>
+          <label class="field"><span data-i18n="issuer"></span><input type="text" id="doc-issuer" maxlength="80"></label>
+          <label class="field"><span data-i18n="issued"></span><input type="date" id="doc-issued"></label>
+          <label class="field"><span data-i18n="expires"></span><input type="date" id="doc-expires"></label>
+          <label class="field"><span data-i18n="remindDays"></span><input type="number" id="doc-remind" min="0" max="730" step="1"></label>
+        </div>
+        <label class="field"><span data-i18n="notes"></span><textarea id="doc-notes" rows="3" maxlength="2000"></textarea></label>
+        <fieldset>
+          <legend data-i18n="files"></legend>
+          <p class="hint" data-i18n="filesHelp"></p>
+          <ul id="doc-files" class="items"></ul>
+          <label class="drop"><span data-i18n="addFiles"></span>
+            <input type="file" id="doc-add-files" accept="image/*,.pdf,application/pdf" multiple></label>
+          <p class="hint" data-i18n="downloadWarn"></p>
+          <div id="viewer"></div>
+        </fieldset>
+        <div class="row">
+          <button type="submit" class="primary" data-i18n="save"></button>
+          <button type="button" id="doc-cancel" data-i18n="cancel"></button>
+        </div>
+      </form>
+      <ul id="doc-list" class="items"></ul>
+    </section>
+
+    <section role="tabpanel" id="panel-family" aria-labelledby="tab-family" hidden>
+      <p data-i18n="familyHelp"></p>
+      <form id="person-form" class="row" autocomplete="off">
+        <label class="field grow"><span data-i18n="personName"></span><input type="text" id="person-name" maxlength="80" required></label>
+        <button type="submit" class="primary" data-i18n="addPerson"></button>
+      </form>
+      <ul id="people" class="items"></ul>
+    </section>
+
+    <section role="tabpanel" id="panel-backup" aria-labelledby="tab-backup" hidden>
+      <h2 data-i18n="backupTitle"></h2>
+      <p data-i18n="backupHelp"></p>
+      <button type="button" id="backup-run" class="primary" data-i18n="backupRun"></button>
+      <p id="storage-note" class="hint"></p>
+      <h2 data-i18n="changeTitle"></h2>
+      <form id="change-form">
+        <label class="field"><span data-i18n="currentPassphrase"></span>
+          <input type="password" id="change-old" class="secret" autocomplete="current-password" required></label>
+        <label class="field"><span data-i18n="newPassphrase"></span>
+          <input type="password" id="change-new" class="secret" autocomplete="new-password" required></label>
+        <label class="field"><span data-i18n="passphraseAgain"></span>
+          <input type="password" id="change-new2" class="secret" autocomplete="new-password" required></label>
+        <label class="check"><input type="checkbox" class="reveal" data-for="change-old change-new change-new2"> <span data-i18n="show"></span></label>
+        <p class="notice" data-i18n="noRecovery"></p>
+        <button type="submit" data-i18n="changeRun"></button>
+      </form>
+    </section>
+  </div>
+</main>
+<footer class="wrap">
+  <p><span data-i18n="madeBy">Made by</span> <a href="https://malik7mb7.com/en/" rel="noopener noreferrer">malik7mb7</a></p>
+</footer>
+</body>
+</html>
