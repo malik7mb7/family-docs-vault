@@ -1,5 +1,6 @@
 // A calendar file (iCalendar, RFC 5545) with one all-day event per expiry date and an
-// alarm on the reminder date. The file is NOT encrypted, so it holds as little as
+// alarm on the reminder date. Some calendar apps drop alarms when they import a file, so
+// the reminder date also gets an all-day event of its own ("Renew ..."). The file is NOT encrypted, so it holds as little as
 // possible: the document type, the person's first name and the date.
 
 import { translate } from "./i18n.js";
@@ -66,6 +67,19 @@ export function buildIcs(index, { lang = "en", now = new Date() } = {}) {
       "END:VALARM",
       "END:VEVENT",
     );
+    if (doc.remindDays > 0) {
+      const day = addDays(doc.expires, -doc.remindDays);
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:${doc.id}-reminder@family-docs-vault`,
+        `DTSTAMP:${stamp(now)}`,
+        `DTSTART;VALUE=DATE:${compact(day)}`,
+        `DTEND;VALUE=DATE:${compact(addDays(day, 1))}`,
+        `SUMMARY:${escapeText(text("calendarReminder"))}`,
+        "TRANSP:TRANSPARENT",
+        "END:VEVENT",
+      );
+    }
     count++;
   }
   lines.push("END:VCALENDAR");

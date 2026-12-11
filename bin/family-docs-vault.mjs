@@ -94,10 +94,12 @@ async function readBackup(path) {
 
 async function unpack(session, folder, stderr) {
   const target = resolve(folder);
-  await mkdir(target, { recursive: true });
+  // The unpacked files are not encrypted: folders 0700 and files 0600, so other users of the
+  // computer cannot read them (Linux and macOS; Windows has no such modes).
+  await mkdir(target, { recursive: true, mode: 0o700 });
   if ((await readdir(target)).length) throw new Error(`The folder is not empty: ${folder}`);
   const files = join(target, "files");
-  await mkdir(files);
+  await mkdir(files, { mode: 0o700 });
   const names = new Map(session.index.members.map((m) => [m.id, m.name]));
   const documents = [];
   let n = 0;
@@ -105,12 +107,12 @@ async function unpack(session, folder, stderr) {
     const saved = [];
     for (const f of doc.files) {
       const name = `${String(++n).padStart(3, "0")}-${safeName(f.name)}`;
-      await writeFile(join(files, name), await readVaultFile(session, f.id), { flag: "wx" });
+      await writeFile(join(files, name), await readVaultFile(session, f.id), { flag: "wx", mode: 0o600 });
       saved.push({ ...f, path: `files/${name}` });
     }
     documents.push({ ...doc, person: names.get(doc.memberId) ?? "", files: saved });
   }
-  await writeFile(join(target, "documents.json"), `${JSON.stringify({ members: session.index.members, documents }, null, 2)}\n`, { flag: "wx" });
+  await writeFile(join(target, "documents.json"), `${JSON.stringify({ members: session.index.members, documents }, null, 2)}\n`, { flag: "wx", mode: 0o600 });
   stderr.write("Warning: the unpacked files are NOT encrypted. Delete them when you no longer need them.\n");
   return { documents: documents.length, files: n };
 }

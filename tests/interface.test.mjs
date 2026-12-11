@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { MESSAGES, translate, daysPhrase, FIELD_LABELS } from "../app/i18n.js";
 import { TYPES } from "../app/model.js";
-import { statusText, canShow, blobType, safeName, formatSize, docHeading, idleExpired } from "../app/view.js";
+import { statusText, canShow, blobType, safeName, formatSize, docHeading, idleExpired, firstTooLarge } from "../app/view.js";
+import { LIMITS } from "../app/model.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const html = read("index.html");
@@ -33,7 +34,7 @@ test("every key used by the page and the code exists", () => {
 });
 
 test("names inside sentences are isolated so they cannot reorder Arabic text", () => {
-  assert.equal(translate("ar", "validUntil", { date: "2027-03-01" }), "ساري حتى \u20682027-03-01\u2069");
+  assert.equal(translate("ar", "validUntil", { date: "2027-03-01" }), "سارٍ حتى \u20682027-03-01\u2069");
   assert.equal(translate("en", "missing.key"), "missing.key");
 });
 
@@ -109,4 +110,25 @@ test("no hand-written cryptography: only crypto.subtle and getRandomValues", () 
   const crypto = read("app/crypto.js");
   assert.ok(crypto.includes("globalThis.crypto?.subtle"));
   for (const file of appFiles) assert.ok(!/Math\.random/.test(read(`app/${file}`)), file);
+});
+
+test("all chosen files are checked for size before any is added", () => {
+  const max = LIMITS.fileBytes;
+  assert.equal(firstTooLarge([{ name: "a", size: 1 }, { name: "b", size: max }]), null);
+  assert.equal(firstTooLarge([{ name: "a", size: 1 }, { name: "big", size: max + 1 }, { name: "c", size: 2 }])?.name, "big");
+  const main = read("app/main.js");
+  const handler = main.slice(main.indexOf('$("#doc-add-files")'), main.indexOf('$("#calendar-run")'));
+  // The size check comes before the first file is added, and the list is redrawn even after an error.
+  assert.ok(handler.indexOf("firstTooLarge(") < handler.indexOf("addFile("), "size check first");
+  assert.match(handler, /finally \{[^}]*renderDraftFiles\(\)/);
+  // One limit, from the model.
+  assert.doesNotMatch(main, /MAX_FILE_BYTES|20 \* 1024 \* 1024/);
+});
+
+test("errors are announced at once, notices politely", () => {
+  assert.match(html, /<div id="message" role="status" aria-live="polite"><\/div>/);
+  const main = read("app/main.js");
+  const fn = main.slice(main.indexOf("function message("), main.indexOf("\n}\n", main.indexOf("function message(")));
+  assert.match(fn, /setAttribute\("role", kind === "error" \? "alert" : "status"\)/);
+  assert.match(fn, /setAttribute\("aria-live", kind === "error" \? "assertive" : "polite"\)/);
 });

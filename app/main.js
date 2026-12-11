@@ -1,17 +1,16 @@
 import { FIELD_LABELS, translate, errorKey } from "./i18n.js";
 import { VaultError } from "./errors.js";
 import { hasWebCrypto } from "./crypto.js";
-import { TYPES, cleanDocument, cleanMember, fileIds } from "./model.js";
+import { TYPES, LIMITS, cleanDocument, cleanMember, fileIds } from "./model.js";
 import { createVault, openVault, saveIndex, addFile, readFile, verifyVault, changePassphrase, MIN_PASSPHRASE, passphraseLength } from "./vault.js";
 import { serializeVault, parseVault, backupName, MAX_BACKUP_CHARS } from "./backup.js";
 import { browserStorage, expectOf, askPersistence } from "./storage.js";
 import { todayIso, statusOf, upcoming, summary } from "./reminders.js";
 import { buildIcs } from "./ics.js";
-import { statusText, docHeading, canShow, blobType, safeName, formatSize, idleExpired } from "./view.js";
+import { statusText, docHeading, canShow, blobType, safeName, formatSize, idleExpired, firstTooLarge } from "./view.js";
 
 const IDLE_MS = 5 * 60 * 1000;
 const IDLE_CHECK_MS = 15 * 1000;
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const storage = browserStorage();
 // Tells other tabs of this vault that it changed, so that they lock instead of overwriting.
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("family-docs-vault") : null;
@@ -43,6 +42,9 @@ function message(kind, key, params) {
   lastMessage = { kind, key, params };
   const box = $("#message");
   box.replaceChildren();
+  // Errors (wrong passphrase, file too large) are announced at once; other notices politely.
+  box.setAttribute("role", kind === "error" ? "alert" : "status");
+  box.setAttribute("aria-live", kind === "error" ? "assertive" : "polite");
   if (!key) return;
   box.append(el("p", { className: kind === "error" ? "notice error" : kind === "warn" ? "notice" : "done", textContent: t(key, params) }));
 }
@@ -493,13 +495,19 @@ function wire() {
   onSubmit("#doc-form", saveDraft);
   $("#doc-add-files").addEventListener("change", (event) =>
     busy(event.target, async () => {
-      for (const chosen of [...event.target.files]) {
-        if (chosen.size > MAX_FILE_BYTES) throw new VaultError("fileTooLarge", { name: chosen.name, max: MAX_FILE_BYTES / 1024 / 1024 });
-        const entry = await addFile(state.session, new Uint8Array(await chosen.arrayBuffer()), { name: chosen.name, mime: chosen.type });
-        state.draft.files.push(entry);
+      const chosenFiles = [...event.target.files];
+      try {
+        // Every file is checked first, so an error never leaves some files attached unseen.
+        const big = firstTooLarge(chosenFiles);
+        if (big) throw new VaultError("fileTooLarge", { name: big.name, max: LIMITS.fileBytes / 1024 / 1024 });
+        for (const chosen of chosenFiles) {
+          const entry = await addFile(state.session, new Uint8Array(await chosen.arrayBuffer()), { name: chosen.name, mime: chosen.type });
+          state.draft.files.push(entry);
+        }
+      } finally {
+        event.target.value = "";
+        renderDraftFiles();
       }
-      event.target.value = "";
-      renderDraftFiles();
     }));
 
   $("#calendar-run").addEventListener("click", () => {

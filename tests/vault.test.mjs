@@ -116,7 +116,7 @@ test("a passphrase change rotates the data key and re-encrypts every part", asyn
   assert.notDeepEqual(changed.file.index.data, file.index.data);
 });
 
-test("review A: an old header (old passphrase) cannot open data written after a passphrase change", async () => {
+test("an old header (old passphrase) cannot open data written after a passphrase change", async () => {
   const P1 = "old passphrase leaked";
   const P2 = "brand new passphrase!";
   const { file, session } = await createVault(P1);

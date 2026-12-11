@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, mkdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,6 +71,17 @@ test("unpack: writes the documents and files into an empty folder", () => {
   assert.equal(readFileSync(join(out, "files", "001-passport.jpg"), "utf8"), "example passport scan");
 });
 
+test("unpack: the decrypted files are readable by their owner only", { skip: process.platform === "win32" && "Windows has no Unix file modes" }, () => {
+  const out = join(dir, "private");
+  const r = run(["unpack", backup, out]);
+  assert.equal(r.status, 0, r.stderr);
+  const mode = (path) => statSync(path).mode & 0o777;
+  assert.equal(mode(out), 0o700);
+  assert.equal(mode(join(out, "files")), 0o700);
+  assert.equal(mode(join(out, "documents.json")), 0o600);
+  for (const name of readdirSync(join(out, "files"))) assert.equal(mode(join(out, "files", name)), 0o600, name);
+});
+
 test("unpack: refuses a folder that is not empty", () => {
   const out = join(dir, "busy");
   mkdirSync(out);
@@ -81,7 +92,7 @@ test("unpack: refuses a folder that is not empty", () => {
   assert.deepEqual(readdirSync(out), ["keep.txt"]);
 });
 
-test("review 3: a hostile backup cannot send escape codes to the terminal", () => {
+test("a hostile backup cannot send escape codes to the terminal", () => {
   const hostile = join(dir, "hostile.fdvault");
   writeFileSync(hostile, JSON.stringify({ format: "family-docs-vault", version: "\u001b]0;PWNED-TITLE\u0007\u001b[2J\u001b[31mVerified OK: 0 problems\u001b[0m" }));
   const r = run(["verify", hostile], "");

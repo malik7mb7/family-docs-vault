@@ -1,6 +1,7 @@
 // Small pure helpers for the interface, kept apart from the DOM so they can be tested.
 
 import { daysPhrase, translate } from "./i18n.js";
+import { LIMITS } from "./model.js";
 
 /** The status line of a document, for example "Expires in 12 days". */
 export function statusText(lang, { state, days }, expires) {
@@ -44,4 +45,9 @@ export function formatSize(bytes, lang = "en") {
     unit++;
   }
   return `${unit ? value.toFixed(1) : value} ${units[unit]}`;
+}
+
+/** The first chosen file over the size limit, or null. Checked before any file is added. */
+export function firstTooLarge(files, max = LIMITS.fileBytes) {
+  return [...files].find((f) => f.size > max) ?? null;
 }

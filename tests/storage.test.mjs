@@ -58,7 +58,7 @@ test("round trip through storage", async () => {
   assert.deepEqual(again.index, tabA.index);
 });
 
-test("review B1: a stale tab cannot overwrite a document added in another tab", async () => {
+test("a stale tab cannot overwrite a document added in another tab", async () => {
   const { storage, data, sara, tabA, tabB } = await twoTabs();
   const f = await addFile(tabA, new Uint8Array(1000), { name: "passport.jpg", mime: "image/jpeg" });
   const doc = cleanDocument({ memberId: sara.id, type: "passport", expires: "2027-03-01", files: [f] }, tabA.index);
@@ -70,7 +70,7 @@ test("review B1: a stale tab cannot overwrite a document added in another tab", 
   assert.ok(data.has(`blob:${f.id}`));
 });
 
-test("review B2: a stale tab cannot revert a passphrase change", async () => {
+test("a stale tab cannot revert a passphrase change", async () => {
   const { storage, tabA, tabB } = await twoTabs();
   const changed = await changePassphrase(tabA, P, "the new family passphrase");
   await storage.rewriteVault(changed.file, expectOf(tabA.file));

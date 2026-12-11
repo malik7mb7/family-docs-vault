@@ -173,12 +173,14 @@ The backup is one JSON object. Besides the encrypted parts, it holds the key der
 
 ## Calendar file
 
-A locked vault cannot remind you, because it cannot read its own dates. The Coming up tab can download a calendar file (`family-docs-vault-reminders.ics`) for your phone or computer calendar. It has one all-day event on each expiry date, with an alarm at 09:00 on the reminder date.
+A locked vault cannot remind you, because it cannot read its own dates. The Coming up tab can download a calendar file (`family-docs-vault-reminders.ics`) for your phone or computer calendar. It has one all-day event on each expiry date, with an alarm at 09:00 on the reminder date. Some calendar apps drop alarms when they import a file, so each document with a reminder window also gets a second all-day event on the reminder date, for example "Renew Passport: Sara". You see the reminder in your calendar even where the alarm is lost.
+
+The file follows the iCalendar standard (RFC 5545). It has not been tested by importing it into a particular calendar app.
 
 **The calendar file is not encrypted.** To say as little as possible, each event holds only:
 
-- the document type, the first word of the person's name and the expiry date, for example "Passport expires: Sara";
-- an event id (UID) made from the document's random id. It reveals nothing about the document, but the same document has the same UID in every calendar file you export, so the events can be linked to each other.
+- the document type, the first word of the person's name and the expiry date, for example "Passport expires: Sara", and on the reminder date "Renew Passport: Sara";
+- an event id (UID) made from the document's random id (the reminder-date event adds `-reminder` to it). It reveals nothing about the document, but the same document has the same UID in every calendar file you export, so the events can be linked to each other.
 
 It holds no document numbers, no notes and no scans. Still, anyone who sees your calendar learns who has which document and when it expires. If that is too much, do not use the calendar file, and open the vault from time to time instead.
 
@@ -252,7 +254,7 @@ Warning: the unpacked files are NOT encrypted. Delete them when you no longer ne
 Unpacked 3 documents and 2 files into family-plain
 ```
 
-The folder must be new or empty. It then contains `documents.json` with the people and documents, and a `files` folder with the scans, for example `files/001-passport.jpg`. **These files are not encrypted.** Delete them when you no longer need them.
+The folder must be new or empty. It then contains `documents.json` with the people and documents, and a `files` folder with the scans, for example `files/001-passport.jpg`. **These files are not encrypted.** On Linux and macOS the tool creates the folders readable by your user only (mode 700) and the files with mode 600, so other users of the computer cannot read them. On Windows the files get the folder's usual permissions. Delete them when you no longer need them.
 
 ### Safe output
 
@@ -290,13 +292,13 @@ npm test
 The end of the output:
 
 ```text
-ℹ tests 117
+ℹ tests 124
 ℹ suites 0
-ℹ pass 117
+ℹ pass 124
 ℹ fail 0
 ```
 
-The tests run in Node.js. They cover encryption round trips, wrong passphrases, passphrase changes, changes to every part of a backup, limits, reminders and dates, saving from several tabs, the calendar file, backup parsing, the command-line tool, the local server, and a check that every interface text exists in both languages. They do not replace a check of the interface in a browser.
+The tests run in Node.js. They cover encryption round trips, wrong passphrases, passphrase changes, changes to every part of a backup, limits, reminders and dates, saving from several tabs, the calendar file, backup parsing, the command-line tool, the local server, and a check that every interface text exists in both languages. They do not replace a check of the interface in a browser. CI runs them on Ubuntu, Windows and macOS with Node.js 22 and 24. On Windows the file-mode test of `unpack` is skipped, so the count there shows one test as skipped.
 
 ## Contributing
 
